@@ -219,3 +219,12 @@ def test_a_non_destructive_action_is_never_gated() -> None:
     guard.run(action_type="send_email", resource="ses",
               business_params={"to": "a@b.c"}, fn=lambda: {"ok": True})
     assert prompts == []
+
+
+def test_poll_url_percent_encodes_id_and_key():
+    # id/key embed the caller-supplied action_type; unencoded they inject path
+    # segments or query params into the poll URL.
+    from agentguard.approval import _poll_url
+    url = _poll_url("https://host/status/{id}", id="../admin?x=1", key="k")
+    assert "%2F" in url and "%3F" in url
+    assert "/status/../admin" not in url

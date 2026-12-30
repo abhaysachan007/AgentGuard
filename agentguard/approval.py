@@ -13,6 +13,7 @@ import json
 import smtplib
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Callable, Mapping
@@ -21,6 +22,13 @@ from email.message import EmailMessage
 from typing import Any, Protocol
 
 from agentguard.errors import ApprovalError
+
+
+def _poll_url(template: str, *, id: str, key: str) -> str:
+    # id/key embed the caller-supplied action_type (or a backend-returned id);
+    # unencoded they inject path segments or query params into the poll URL.
+    quote = urllib.parse.quote
+    return template.format(id=quote(str(id), safe=""), key=quote(str(key), safe=""))
 
 PENDING = "pending"
 APPROVED = "approved"
@@ -134,7 +142,7 @@ class WebhookApproval:
         request_id = str(first.get("id", req.key))
         if not self.poll_url_template:
             raise ApprovalError("backend returned pending but no poll_url_template configured")
-        poll_url = self.poll_url_template.format(id=request_id, key=req.key)
+        poll_url = _poll_url(self.poll_url_template, id=request_id, key=req.key)
 
         while time.monotonic() - start < timeout_seconds:
             time.sleep(self.poll_interval)
@@ -176,7 +184,7 @@ class SlackApproval(WebhookApproval):
         except (urllib.error.URLError, OSError, json.JSONDecodeError) as e:
             raise ApprovalError(f"slack notify failed: {e}") from e
 
-        poll_url = self.poll_url_template.format(id=req.key, key=req.key)
+        poll_url = _poll_url(self.poll_url_template, id=req.key, key=req.key)
         while time.monotonic() - start < timeout_seconds:
             time.sleep(self.poll_interval)
             try:
@@ -244,7 +252,7 @@ class EmailApproval:
         except (smtplib.SMTPException, OSError) as e:
             raise ApprovalError(f"approval email failed: {e}") from e
 
-        poll_url = self.status_url_template.format(id=req.key, key=req.key)
+        poll_url = _poll_url(self.status_url_template, id=req.key, key=req.key)
         while time.monotonic() - start < timeout_seconds:
             time.sleep(self.poll_interval)
             try:
