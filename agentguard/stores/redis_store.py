@@ -43,7 +43,9 @@ class RedisStore:
             return
         payload = json.loads(raw)
         payload.update(status=Status.SUCCEEDED.value, result=result, updated_at=time.time())
-        self._r.set(self._k(key), json.dumps(payload, default=str))
+        # keepttl: a plain set() clears the dedup-window TTL from try_claim, so
+        # the result would never expire (unbounded growth + replay past window).
+        self._r.set(self._k(key), json.dumps(payload, default=str), keepttl=True)
 
     def mark_failed(self, key: str, error: str) -> None:
         self._r.delete(self._k(key))

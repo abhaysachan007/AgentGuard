@@ -52,6 +52,11 @@ class D1Store:
         self._exec(_SCHEMA)
 
     def _exec(self, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
+        return self._exec_meta(sql, params)[0]
+
+    def _exec_meta(
+        self, sql: str, params: list[Any] | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
         import urllib.request as _r
         body = json.dumps({"sql": sql, "params": params or []}).encode("utf-8")
         req = _r.Request(self._endpoint, data=body, headers=self._headers, method="POST")
@@ -59,19 +64,26 @@ class D1Store:
             data = json.loads(resp.read().decode("utf-8"))
         if not data.get("success"):
             raise RuntimeError(f"D1 query failed: {data.get('errors')}")
-        return data["result"][0].get("results", [])
+        result = data["result"][0]
+        changes = int(result.get("meta", {}).get("changes", 0))
+        return result.get("results", []), changes
 
     def try_claim(
         self, key: str, *, actor_id: str = "", trace_id: str = "", ttl: float | None = None,
     ) -> Record | None:
         now = time.time()
         self._exec("DELETE FROM agentguard_dedup WHERE ttl IS NOT NULL AND ttl < ?", [now])
-        self._exec(
+        # meta.changes tells us whether OUR insert wrote the row; a wall-clock
+        # heuristic cannot distinguish our insert from a racing caller's, which
+        # let two retries within 1s both believe they won and execute twice.
+        _, changes = self._exec_meta(
             "INSERT OR IGNORE INTO agentguard_dedup "
             "(key, status, created_at, updated_at, ttl, actor_id, trace_id) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             [key, Status.IN_FLIGHT.value, now, now, ttl, actor_id, trace_id],
         )
+        if changes == 1:
+            return None
         rows = self._exec(
             "SELECT key, status, result, error, created_at, updated_at, ttl, actor_id, trace_id "
             "FROM agentguard_dedup WHERE key = ?",
@@ -79,10 +91,7 @@ class D1Store:
         )
         if not rows:
             return None
-        row = rows[0]
-        if abs(row["created_at"] - now) < 1 and row["status"] == Status.IN_FLIGHT.value:
-            return None  # we just inserted it
-        return _row_to_record(row)
+        return _row_to_record(rows[0])
 
     def mark_succeeded(self, key: str, result: Any) -> None:
         self._exec(
