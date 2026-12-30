@@ -44,17 +44,23 @@ class AsyncGuard:
             business_params=business_params, scope=scope, dedup_window=dedup_window,
         )
 
-        if action_type in self.destructive_actions and self.confirm_hook:
-            existing = self.store.get(key)
-            if existing is None:
-                ok = await self.confirm_hook(action_type, business_params)
-                if not ok:
-                    raise DuplicateBlocked(f"Confirm hook rejected {action_type}")
-
         ttl = (time.time() + self.default_ttl_seconds) if self.default_ttl_seconds else None
         existing = self.store.try_claim(key, actor_id=actor_id, trace_id=trace_id, ttl=ttl)
 
         if existing is None:
+            # Gate off the winning claim, never a pre-claim get(): an
+            # expired-but-unswept record made get() non-None, skipped the
+            # prompt, and then try_claim swept it and executed anyway — one
+            # approval, two charges. Mirrors the sync Guard fix.
+            if action_type in self.destructive_actions and self.confirm_hook is not None:
+                try:
+                    approved = await self.confirm_hook(action_type, business_params)
+                except BaseException:
+                    self.store.mark_failed(key, "approval backend raised")
+                    raise
+                if not approved:
+                    self.store.mark_failed(key, "confirm hook rejected")
+                    raise DuplicateBlocked(f"Confirm hook rejected {action_type}")
             try:
                 result = await fn()
             except Exception as exc:

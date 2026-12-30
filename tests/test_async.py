@@ -55,3 +55,47 @@ async def _concurrent():
 
 def test_async_concurrent():
     asyncio.run(_concurrent())
+
+
+def _confirm_not_bypassed_by_expired_record():
+    # An expired-but-unswept record makes store.get() non-None; the confirm
+    # hook must still fire because try_claim sweeps it and wins a fresh claim.
+    import time as _t
+
+    from agentguard.fingerprint import fingerprint
+    from agentguard.guard import DuplicateBlocked
+    from agentguard.store import Record, Status
+
+    store = MemoryStore()
+    params = {"amount": 500, "recipient": "acme"}
+    key = fingerprint(action_type="charge_card", resource="pay", business_params=params)
+    store._data[key] = Record(
+        key=key, status=Status.SUCCEEDED, result={"old": 1},
+        created_at=_t.time() - 100, updated_at=_t.time() - 100, ttl=_t.time() - 1,
+    )
+
+    execs = []
+
+    async def charge():
+        execs.append(1)
+        return {"charged": True}
+
+    async def deny(_a, _p):
+        return False
+
+    guard = AsyncGuard(store=store, confirm_hook=deny, destructive_actions=("charge_card",))
+
+    async def _go():
+        try:
+            await guard.run(action_type="charge_card", resource="pay",
+                            business_params=params, fn=charge)
+            raise AssertionError("expected DuplicateBlocked")
+        except DuplicateBlocked:
+            pass
+
+    asyncio.run(_go())
+    assert execs == [], "confirm hook was bypassed — action executed without approval"
+
+
+def test_async_confirm_not_bypassed_by_expired_record():
+    _confirm_not_bypassed_by_expired_record()
