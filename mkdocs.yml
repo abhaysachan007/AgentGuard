@@ -1,0 +1,64 @@
+site_name: AgentGuard
+site_description: Idempotency SDK for AI agents. Fingerprints intent, not JSON bytes.
+repo_url: https://github.com/abhaysachan007/agentguard
+repo_name: abhaysachan007/agentguard
+edit_uri: ""
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Concepts:
+      - Intent fingerprinting: fingerprinting.md
+      - Writing a canonicalizer: canonicalizers.md
+  - Guides:
+      - Store backends: stores.md
+      - Framework adapters: adapters.md
+      - Policy DSL: policy.md
+      - Approvals: approvals.md
+      - Audit trail: audit.md
+      - Threat model: threat-model.md
+      - TypeScript SDK: typescript.md
+  - Reference:
+      - API reference: api.md
+      - v1.0 API freeze: api-freeze.md
+      - Releasing: releasing.md
+
+validation:
+  omitted_files: ignore
+  absolute_links: warn
+  unrecognized_links: warn
+
+# The launch drafts and the notebook live under docs/ for convenience but are
+# not part of the site; without this they are built and search-indexed.
+exclude_docs: |
+  launch/
+  colab_demo.ipynb

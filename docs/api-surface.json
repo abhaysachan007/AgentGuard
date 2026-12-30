@@ -1,0 +1,1155 @@
+{
+  "all": [
+    "ActionPolicy",
+    "AgentGuardError",
+    "ApprovalError",
+    "ApprovalRequest",
+    "ApprovalResult",
+    "AsyncGuard",
+    "AutoApprove",
+    "CallbackApproval",
+    "CanonicalizerError",
+    "DuplicateBlocked",
+    "DuplicateBlockedError",
+    "EmailApproval",
+    "Guard",
+    "HashChainSink",
+    "InFlightTimeoutError",
+    "JSONLSink",
+    "MemorySink",
+    "Policy",
+    "PolicyError",
+    "Record",
+    "SQLiteStore",
+    "SemanticMatcher",
+    "SlackApproval",
+    "Status",
+    "Store",
+    "StoreError",
+    "StorePersistError",
+    "WebhookApproval",
+    "fingerprint",
+    "idempotent",
+    "load_policy",
+    "load_policy_str",
+    "register_canonicalizer",
+    "verify_chain"
+  ],
+  "module": "agentguard",
+  "schema": 1,
+  "symbols": {
+    "ActionPolicy": {
+      "bases": [
+        "object"
+      ],
+      "dataclass_fields": [
+        "action_type",
+        "key_fields",
+        "ignore_fields",
+        "normalize",
+        "dedup_window",
+        "ttl_seconds",
+        "destructive"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "action_type",
+            "position": "0"
+          },
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key_fields",
+            "position": "1"
+          },
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "ignore_fields",
+            "position": "2"
+          },
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "normalize",
+            "position": "3"
+          },
+          {
+            "default": "'none'",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "dedup_window",
+            "position": "4"
+          },
+          {
+            "default": "0",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "ttl_seconds",
+            "position": "5"
+          },
+          {
+            "default": "False",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "destructive",
+            "position": "6"
+          }
+        ],
+        "canonicalize": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "params",
+            "position": "0"
+          }
+        ],
+        "window_value": [
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "now",
+            "position": "0"
+          }
+        ]
+      }
+    },
+    "AgentGuardError": {
+      "bases": [
+        "Exception"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "ApprovalError": {
+      "bases": [
+        "AgentGuardError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "ApprovalRequest": {
+      "bases": [
+        "object"
+      ],
+      "dataclass_fields": [
+        "action_type",
+        "params",
+        "key",
+        "requested_by"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "action_type",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "params",
+            "position": "1"
+          },
+          {
+            "default": "''",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "2"
+          },
+          {
+            "default": "''",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "requested_by",
+            "position": "3"
+          }
+        ]
+      }
+    },
+    "ApprovalResult": {
+      "bases": [
+        "object"
+      ],
+      "dataclass_fields": [
+        "state",
+        "approver",
+        "reason",
+        "waited_seconds"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "state",
+            "position": "0"
+          },
+          {
+            "default": "''",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "approver",
+            "position": "1"
+          },
+          {
+            "default": "''",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "reason",
+            "position": "2"
+          },
+          {
+            "default": "0.0",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "waited_seconds",
+            "position": "3"
+          }
+        ],
+        "ok": null
+      }
+    },
+    "AsyncGuard": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "store",
+            "position": "0"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "confirm_hook",
+            "position": "1"
+          },
+          {
+            "default": "()",
+            "kind": "KEYWORD_ONLY",
+            "name": "destructive_actions",
+            "position": "2"
+          },
+          {
+            "default": "30.0",
+            "kind": "KEYWORD_ONLY",
+            "name": "in_flight_wait_seconds",
+            "position": "3"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "default_ttl_seconds",
+            "position": "4"
+          }
+        ],
+        "run": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "action_type",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "resource",
+            "position": "1"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "business_params",
+            "position": "2"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "fn",
+            "position": "3"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "scope",
+            "position": "4"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "dedup_window",
+            "position": "5"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "actor_id",
+            "position": "6"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "trace_id",
+            "position": "7"
+          }
+        ]
+      }
+    },
+    "AutoApprove": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "default": "True",
+            "kind": "KEYWORD_ONLY",
+            "name": "approve",
+            "position": "0"
+          }
+        ],
+        "request": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "req",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "timeout_seconds",
+            "position": "1"
+          }
+        ]
+      }
+    },
+    "CallbackApproval": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "fn",
+            "position": "0"
+          }
+        ],
+        "request": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "req",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "timeout_seconds",
+            "position": "1"
+          }
+        ]
+      }
+    },
+    "CanonicalizerError": {
+      "bases": [
+        "AgentGuardError",
+        "ValueError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "DuplicateBlocked": {
+      "bases": [
+        "Exception"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "DuplicateBlockedError": {
+      "bases": [
+        "AgentGuardError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "EmailApproval": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "smtp_host",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "to_addrs",
+            "position": "1"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "from_addr",
+            "position": "2"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "status_url_template",
+            "position": "3"
+          },
+          {
+            "default": "587",
+            "kind": "KEYWORD_ONLY",
+            "name": "smtp_port",
+            "position": "4"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "username",
+            "position": "5"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "password",
+            "position": "6"
+          },
+          {
+            "default": "True",
+            "kind": "KEYWORD_ONLY",
+            "name": "use_tls",
+            "position": "7"
+          },
+          {
+            "default": "5.0",
+            "kind": "KEYWORD_ONLY",
+            "name": "poll_interval_seconds",
+            "position": "8"
+          }
+        ],
+        "request": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "req",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "timeout_seconds",
+            "position": "1"
+          }
+        ]
+      }
+    },
+    "Guard": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "store",
+            "position": "0"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "confirm_hook",
+            "position": "1"
+          },
+          {
+            "default": "()",
+            "kind": "KEYWORD_ONLY",
+            "name": "destructive_actions",
+            "position": "2"
+          },
+          {
+            "default": "30.0",
+            "kind": "KEYWORD_ONLY",
+            "name": "in_flight_wait_seconds",
+            "position": "3"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "default_ttl_seconds",
+            "position": "4"
+          },
+          {
+            "default": "5",
+            "kind": "KEYWORD_ONLY",
+            "name": "persist_retry_attempts",
+            "position": "5"
+          },
+          {
+            "default": "0.05",
+            "kind": "KEYWORD_ONLY",
+            "name": "persist_retry_initial_delay",
+            "position": "6"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "audit_hook",
+            "position": "7"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "policy",
+            "position": "8"
+          }
+        ],
+        "run": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "action_type",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "resource",
+            "position": "1"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "business_params",
+            "position": "2"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "fn",
+            "position": "3"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "scope",
+            "position": "4"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "dedup_window",
+            "position": "5"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "actor_id",
+            "position": "6"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "trace_id",
+            "position": "7"
+          }
+        ]
+      }
+    },
+    "HashChainSink": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "path",
+            "position": "0"
+          }
+        ],
+        "append": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "event",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "payload",
+            "position": "1"
+          }
+        ],
+        "as_audit_hook": []
+      }
+    },
+    "InFlightTimeoutError": {
+      "bases": [
+        "AgentGuardError",
+        "TimeoutError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "JSONLSink": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "path",
+            "position": "0"
+          }
+        ]
+      }
+    },
+    "MemorySink": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": []
+      }
+    },
+    "Policy": {
+      "bases": [
+        "object"
+      ],
+      "dataclass_fields": [
+        "actions"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "actions",
+            "position": "0"
+          }
+        ],
+        "get": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "action_type",
+            "position": "0"
+          }
+        ],
+        "register_all": []
+      }
+    },
+    "PolicyError": {
+      "bases": [
+        "AgentGuardError",
+        "ValueError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "Record": {
+      "bases": [
+        "object"
+      ],
+      "dataclass_fields": [
+        "key",
+        "status",
+        "result",
+        "error",
+        "created_at",
+        "updated_at",
+        "ttl",
+        "actor_id",
+        "trace_id"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "status",
+            "position": "1"
+          },
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "result",
+            "position": "2"
+          },
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "error",
+            "position": "3"
+          },
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "created_at",
+            "position": "4"
+          },
+          {
+            "default": "<non-primitive>",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "updated_at",
+            "position": "5"
+          },
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "ttl",
+            "position": "6"
+          },
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "actor_id",
+            "position": "7"
+          },
+          {
+            "default": "None",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace_id",
+            "position": "8"
+          }
+        ]
+      }
+    },
+    "SQLiteStore": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "default": "':memory:'",
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "path",
+            "position": "0"
+          }
+        ],
+        "close": [],
+        "get": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          }
+        ],
+        "mark_failed": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "error",
+            "position": "1"
+          }
+        ],
+        "mark_succeeded": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "result",
+            "position": "1"
+          }
+        ],
+        "try_claim": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "actor_id",
+            "position": "1"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "trace_id",
+            "position": "2"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "ttl",
+            "position": "3"
+          }
+        ]
+      }
+    },
+    "SemanticMatcher": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "embed_fn",
+            "position": "0"
+          },
+          {
+            "default": "0.95",
+            "kind": "KEYWORD_ONLY",
+            "name": "threshold",
+            "position": "1"
+          },
+          {
+            "default": "5",
+            "kind": "KEYWORD_ONLY",
+            "name": "max_matches",
+            "position": "2"
+          },
+          {
+            "default": "True",
+            "kind": "KEYWORD_ONLY",
+            "name": "cache",
+            "position": "3"
+          }
+        ],
+        "check": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "action_type",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "text",
+            "position": "1"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "candidates",
+            "position": "2"
+          }
+        ],
+        "embed": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "text",
+            "position": "0"
+          }
+        ]
+      }
+    },
+    "SlackApproval": {
+      "bases": [
+        "WebhookApproval"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "webhook_url",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "status_url_template",
+            "position": "1"
+          },
+          {
+            "default": "3.0",
+            "kind": "KEYWORD_ONLY",
+            "name": "poll_interval_seconds",
+            "position": "2"
+          }
+        ],
+        "request": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "req",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "timeout_seconds",
+            "position": "1"
+          }
+        ]
+      }
+    },
+    "Status": {
+      "bases": [
+        "str",
+        "Enum"
+      ],
+      "enum_members": {
+        "FAILED": "'failed'",
+        "IN_FLIGHT": "'in_flight'",
+        "SUCCEEDED": "'succeeded'"
+      },
+      "kind": "class",
+      "methods": {}
+    },
+    "Store": {
+      "bases": [
+        "Protocol"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "VAR_POSITIONAL",
+            "name": "args",
+            "position": "0"
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kwargs",
+            "position": "1"
+          }
+        ],
+        "get": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          }
+        ],
+        "mark_failed": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "error",
+            "position": "1"
+          }
+        ],
+        "mark_succeeded": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "result",
+            "position": "1"
+          }
+        ],
+        "try_claim": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "position": "0"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "actor_id",
+            "position": "1"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "trace_id",
+            "position": "2"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "ttl",
+            "position": "3"
+          }
+        ]
+      }
+    },
+    "StoreError": {
+      "bases": [
+        "AgentGuardError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "StorePersistError": {
+      "bases": [
+        "StoreError",
+        "RuntimeError"
+      ],
+      "kind": "class",
+      "methods": {}
+    },
+    "WebhookApproval": {
+      "bases": [
+        "object"
+      ],
+      "kind": "class",
+      "methods": {
+        "__init__": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "request_url",
+            "position": "0"
+          },
+          {
+            "default": "''",
+            "kind": "KEYWORD_ONLY",
+            "name": "poll_url_template",
+            "position": "1"
+          },
+          {
+            "default": "2.0",
+            "kind": "KEYWORD_ONLY",
+            "name": "poll_interval_seconds",
+            "position": "2"
+          },
+          {
+            "default": "None",
+            "kind": "KEYWORD_ONLY",
+            "name": "headers",
+            "position": "3"
+          }
+        ],
+        "request": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "req",
+            "position": "0"
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "timeout_seconds",
+            "position": "1"
+          }
+        ]
+      }
+    },
+    "fingerprint": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "action_type",
+          "position": "0"
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "resource",
+          "position": "1"
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "business_params",
+          "position": "2"
+        },
+        {
+          "default": "''",
+          "kind": "KEYWORD_ONLY",
+          "name": "scope",
+          "position": "3"
+        },
+        {
+          "default": "''",
+          "kind": "KEYWORD_ONLY",
+          "name": "dedup_window",
+          "position": "4"
+        }
+      ]
+    },
+    "idempotent": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "action_type",
+          "position": "0"
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "resource",
+          "position": "1"
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "extract_params",
+          "position": "2"
+        },
+        {
+          "default": "None",
+          "kind": "KEYWORD_ONLY",
+          "name": "guard",
+          "position": "3"
+        },
+        {
+          "default": "''",
+          "kind": "KEYWORD_ONLY",
+          "name": "scope",
+          "position": "4"
+        }
+      ]
+    },
+    "load_policy": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path",
+          "position": "0"
+        }
+      ]
+    },
+    "load_policy_str": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text",
+          "position": "0"
+        },
+        {
+          "default": "'yaml'",
+          "kind": "KEYWORD_ONLY",
+          "name": "fmt",
+          "position": "1"
+        }
+      ]
+    },
+    "register_canonicalizer": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "action_type",
+          "position": "0"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "fn",
+          "position": "1"
+        }
+      ]
+    },
+    "verify_chain": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path",
+          "position": "0"
+        }
+      ]
+    }
+  },
+  "version": "1.0.0"
+}
