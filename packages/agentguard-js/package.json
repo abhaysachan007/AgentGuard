@@ -1,0 +1,33 @@
+{
+  "name": "agentguard",
+  "version": "1.0.0",
+  "description": "Idempotency SDK for AI agents. Fingerprints intent, not JSON bytes.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./adapters/vercel-ai": { "import": "./dist/adapters/vercel-ai.js" },
+    "./adapters/langchain": { "import": "./dist/adapters/langchain.js" }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test --experimental-strip-types test/*.test.ts",
+    "lint": "tsc --noEmit -p tsconfig.json"
+  },
+  "keywords": ["ai", "agents", "idempotency", "llm", "langchain", "vercel-ai"],
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/abhaysachan007/agentguard" },
+  "engines": { "node": ">=20" },
+  "dependencies": {},
+  "peerDependencies": {
+    "pg": ">=8.11.0",
+    "redis": ">=4.6.0"
+  },
+  "devDependencies": { "typescript": "^5.6.0", "@types/node": "^22.0.0" },
+  "peerDependenciesMeta": {
+    "pg": { "optional": true },
+    "redis": { "optional": true }
+  }
+}

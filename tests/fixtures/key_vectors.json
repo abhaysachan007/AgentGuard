@@ -1,0 +1,582 @@
+{
+  "schema": 1,
+  "generator": "scripts/gen_key_vectors.py",
+  "cases": [
+    {
+      "name": "flight_basic",
+      "action_type": "book_flight",
+      "resource": "airline.book",
+      "business_params": {
+        "passenger": "Ada",
+        "from": "LHR",
+        "to": "JFK",
+        "date": "2027-01-15"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "451dbe27a4e6cde52568b809594b380908b36bb779d4ea111325acbf85f48d9e"
+    },
+    {
+      "name": "flight_scoped",
+      "action_type": "book_flight",
+      "resource": "airline.book",
+      "business_params": {
+        "passenger": "Ada",
+        "from": "LHR",
+        "to": "JFK",
+        "date": "2027-01-15"
+      },
+      "scope": "run-1",
+      "dedup_window": "",
+      "key": "0ecc12cfc438c939c38d8c2d1813fa49c38898f499bf08c1b69eb784c31b8c0c"
+    },
+    {
+      "name": "payment_basic",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": 10,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "46e87c31b675eb61a94aaac65f39db0380d6075197254357f9ceec6b4b25a3b9"
+    },
+    {
+      "name": "payment_window",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "landlord",
+        "amount": 2000,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "2027-01",
+      "key": "d1a02431b8c670a0746d11a388f12db406c824168305349c1824cc17ee989322"
+    },
+    {
+      "name": "email_basic",
+      "action_type": "send_email",
+      "resource": "ses",
+      "business_params": {
+        "to": "A.B+tag@Gmail.com",
+        "subject": "  Q3   Deck ",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "template_id": "t1"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "c4e9cb880f0cfec1866eba01a145807a1a2b4d8814e4375e14619dda6ce51d36"
+    },
+    {
+      "name": "http_basic",
+      "action_type": "http_request",
+      "resource": "api",
+      "business_params": {
+        "method": "post",
+        "url": " https://x.test/v1 ",
+        "body": {
+          "a": 1,
+          "timestamp": "drop",
+          "nonce": "drop"
+        }
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "9ca48bbd3a0c2606daf4caad5e4025a8baff964628aed0a1f715af5b6c742b9c"
+    },
+    {
+      "name": "order_basic",
+      "action_type": "place_order",
+      "resource": "shop",
+      "business_params": {
+        "customer_id": " Acme ",
+        "items": [
+          {
+            "sku": "b",
+            "qty": 2
+          },
+          {
+            "sku": "a",
+            "qty": 1
+          }
+        ],
+        "shipping_address": " 1 Main St "
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "cb2af2fef6b94cb5268c257884138dc1b3d2ac9321d088e948f11f6e006a9ce0"
+    },
+    {
+      "name": "subscription_basic",
+      "action_type": "subscribe",
+      "resource": "billing",
+      "business_params": {
+        "customer_id": "C1",
+        "plan_id": "PRO",
+        "billing_period": "Monthly"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "ce8196d261d4584ecb67f148c3346b8621873834413998f867087904be18aff0"
+    },
+    {
+      "name": "slack_basic",
+      "action_type": "send_slack",
+      "resource": "slack",
+      "business_params": {
+        "channel": "##Eng",
+        "thread_ts": "123.45",
+        "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "blocks": [
+          1,
+          2,
+          3
+        ]
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "cc30438479a6b765002009e0a2d7368719b627fbce267472a0991e851da2a7fc"
+    },
+    {
+      "name": "calendar_basic",
+      "action_type": "create_calendar_event",
+      "resource": "gcal",
+      "business_params": {
+        "title": " Standup ",
+        "start": "2027-01-15T09:00:00Z",
+        "end": "2027-01-15T09:30:00Z",
+        "attendees": [
+          "B@x.com",
+          "a@x.com",
+          "A@X.com"
+        ]
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "81f14b18427cd3f1d6686cbf6c02b2076199a07df004680b10a39684d7d241b3"
+    },
+    {
+      "name": "sms_basic",
+      "action_type": "send_sms",
+      "resource": "twilio",
+      "business_params": {
+        "to": "+1 (555) 010-9999",
+        "body": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "template_id": "t9"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "35d8487aed766dcc0cf5c90124420aa2cab3c932051da3d979e25c84d7575df9"
+    },
+    {
+      "name": "non_ascii_name",
+      "action_type": "book_flight",
+      "resource": "airline.book",
+      "business_params": {
+        "passenger": "José Álvarez",
+        "from": "MAD",
+        "to": "JFK",
+        "date": "2027-03-01"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "2430a86ac4e9799f2f5b4a736fe58e5477b28ebbcdccf86e7b2fb38e383c61a3"
+    },
+    {
+      "name": "non_ascii_cjk_and_emoji",
+      "action_type": "send_slack",
+      "resource": "slack",
+      "business_params": {
+        "channel": "#日本語",
+        "text": "hello 🎉 world"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "da109b49640f1742303951b6310b8ba8bc75afc30c01bdaa186a7be9b5babdb9"
+    },
+    {
+      "name": "non_ascii_key_in_default_canon",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "ключ": "значение",
+        "a": "ü"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "3fb9e1d004603ec75fdd556e60dbfd36144d85a0f73cad59321137c69513f406"
+    },
+    {
+      "name": "float_integral_default_canon",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "f": 10.0
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "8bbb42bd19f6e341395064e9bc8900042265d1ebcdf1c2a9f1d7ac38491c9d29"
+    },
+    {
+      "name": "float_fractional_default_canon",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "f": 10.5,
+        "g": 0.1
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "2380664d9f109bf318bdb2d6a3d33c113ed84ce29f300617ab99cc7ec8588948"
+    },
+    {
+      "name": "float_big_exponent",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "f": 1e+16,
+        "g": 1e+21
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "aa0fa3eb81a73ee0d1d997adc6281c7fa9bff6abddbb3e0d049f21e0ec236948"
+    },
+    {
+      "name": "float_small_exponent",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "f": 1e-07,
+        "g": 1e-05
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "622d032d37e10c3678e2e4e4a084c54ba606a0e360eced6800030fbd23b7f1ee"
+    },
+    {
+      "name": "float_negative_zero",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "f": -0.0
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "a9b8b91a600a589155c27d80e9a36f367043a76629fd2e2be72f643cfb629788"
+    },
+    {
+      "name": "bool_and_null_default_canon",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "t": true,
+        "f": false,
+        "n": null
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "085205475ba72a3165b4da91adcf8de32def11bc45b5e17b6f82e8346aa7ac87"
+    },
+    {
+      "name": "nested_structures",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "d": {
+          "z": 1,
+          "a": [
+            1,
+            2,
+            {
+              "b": 3
+            }
+          ]
+        },
+        "l": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ]
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "f9769689c1a945a58b2889f56ac2247c452cf92f48c6eb533bdb0303c93011a2"
+    },
+    {
+      "name": "payment_amount_half_cent",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": 10.125,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "33503938ebcc7755aef279450886e3d683fb92f6199300b7154bb924419a2c9d"
+    },
+    {
+      "name": "payment_amount_quarter_cent",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": 0.125,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "2505fbbecdac21e3cf7d46554139d8cfae80f6670c02302dc033b3e492bcb24d"
+    },
+    {
+      "name": "payment_amount_empty_string",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": "",
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "48ebe012afff427a7df6d4edcab4474e2fe3be0feeb36dd6eb8e5f6945e005b8"
+    },
+    {
+      "name": "payment_amount_null",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": null,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "0c092ac732220da7fde9a9eb5f8b414cc62f3929e8e2cb43aa1825fc0652165b"
+    },
+    {
+      "name": "payment_amount_text",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": "abc",
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "e520ae7bc673f64d2de418b8c6ee6f52a85d3408d5f89d14dba31ae5f184dc71"
+    },
+    {
+      "name": "payment_amount_list",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": [],
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "7f92a1ffa63761428943b8af8bf7b91774a43a281244ff1d614cf818aa3d6bbb"
+    },
+    {
+      "name": "payment_amount_negative",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": -12.34,
+        "currency": "USD"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "e50182e5fbcbc19373508cbea7b44aca8ad32d907d9586f9ab2f4bd7b28d954f"
+    },
+    {
+      "name": "payment_amount_string_numeric",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {
+        "recipient": "acme",
+        "amount": "10.00",
+        "currency": "usd"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "46e87c31b675eb61a94aaac65f39db0380d6075197254357f9ceec6b4b25a3b9"
+    },
+    {
+      "name": "empty_params_unknown_action",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {},
+      "scope": "",
+      "dedup_window": "",
+      "key": "858fd3a3a1de51e860f8790e6d4099ce96d4759c81a85a9e2f2f88194be999d3"
+    },
+    {
+      "name": "empty_params_payment",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "business_params": {},
+      "scope": "",
+      "dedup_window": "",
+      "key": "ae5a199c23dd4b524e027d52a4e5380529b0f19c101224d9cf16e44fea9bcb86"
+    },
+    {
+      "name": "email_no_at_sign",
+      "action_type": "send_email",
+      "resource": "ses",
+      "business_params": {
+        "to": "not-an-email"
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "88447fda6f4fb12b020336ebb1ad8d861aaad17c7b613c03acc23dd9c7f45e23"
+    },
+    {
+      "name": "order_empty_items",
+      "action_type": "place_order",
+      "resource": "shop",
+      "business_params": {
+        "customer_id": "c",
+        "items": []
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "b4fb1f066e0b4f61c2142bd1bfacc00660f3daf332532769f2de87c15f519b27"
+    },
+    {
+      "name": "volatile_only_default_canon",
+      "action_type": "zzz_unknown",
+      "resource": "r",
+      "business_params": {
+        "request_id": "r1",
+        "timestamp": "t",
+        "attempt": 3
+      },
+      "scope": "",
+      "dedup_window": "",
+      "key": "858fd3a3a1de51e860f8790e6d4099ce96d4759c81a85a9e2f2f88194be999d3"
+    }
+  ],
+  "equivalent_pairs": [
+    {
+      "name": "flight_case_and_order",
+      "action_type": "book_flight",
+      "resource": "airline.book",
+      "a": {
+        "passenger": "Ada Lovelace",
+        "from": "LHR",
+        "to": "JFK",
+        "date": "2027-01-15",
+        "request_id": "r1"
+      },
+      "b": {
+        "to": "JFK",
+        "date": "2027-01-15T00:00:00",
+        "from": "lhr",
+        "passenger": "ADA LOVELACE",
+        "request_id": "r2",
+        "attempt": 1
+      }
+    },
+    {
+      "name": "payment_amount_formats",
+      "action_type": "charge_card",
+      "resource": "stripe",
+      "a": {
+        "recipient": "acme",
+        "amount": 10.0,
+        "currency": "USD"
+      },
+      "b": {
+        "recipient": "ACME",
+        "amount": "10",
+        "currency": "usd"
+      }
+    },
+    {
+      "name": "email_gmail_dots_and_tags",
+      "action_type": "send_email",
+      "resource": "ses",
+      "a": {
+        "to": "ada.lovelace+work@gmail.com",
+        "subject": "Q3 Deck"
+      },
+      "b": {
+        "to": "AdaLovelace@Gmail.com",
+        "subject": "  q3   deck  "
+      }
+    },
+    {
+      "name": "order_item_reorder",
+      "action_type": "place_order",
+      "resource": "shop",
+      "a": {
+        "customer_id": "c1",
+        "items": [
+          {
+            "sku": "a",
+            "qty": 1
+          },
+          {
+            "sku": "b",
+            "qty": 2
+          }
+        ]
+      },
+      "b": {
+        "customer_id": "C1",
+        "items": [
+          {
+            "sku": "B",
+            "qty": 2
+          },
+          {
+            "sku": "A",
+            "qty": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "sms_number_formatting",
+      "action_type": "send_sms",
+      "resource": "twilio",
+      "a": {
+        "to": "+15550109999"
+      },
+      "b": {
+        "to": "+1 (555) 010-9999"
+      }
+    },
+    {
+      "name": "calendar_attendee_dedup",
+      "action_type": "create_calendar_event",
+      "resource": "gcal",
+      "a": {
+        "title": "Standup",
+        "attendees": [
+          "a@x.com",
+          "b@x.com"
+        ]
+      },
+      "b": {
+        "title": " STANDUP ",
+        "attendees": [
+          "B@X.com",
+          "a@x.com",
+          "A@x.com"
+        ]
+      }
+    }
+  ]
+}
