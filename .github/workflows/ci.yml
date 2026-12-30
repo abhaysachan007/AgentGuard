@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -v
+      - run: ruff check .
+      - run: mypy --config-file mypy.ini
+      - name: Acceptance harness - recall must be 1.0, false blocks 0.0
+        run: python tests/harness.py
+      - name: Public API surface has not broken
+        run: python scripts/check_api_surface.py
+
+  packaging:
+    name: The built wheel actually works
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # Installing the wheel into a clean venv is the only way to catch a
+      # subpackage missing from discovery or a dep that only the dev extra
+      # happened to provide. An editable install hides both.
+      - run: pip wheel . --no-deps -w dist/
+      - run: python -m venv /tmp/clean
+      - run: /tmp/clean/bin/pip install dist/agentguard-*.whl
+      - name: Import every module with no extras installed
+        run: |
+          cd /tmp
+          /tmp/clean/bin/python -c "
+          import importlib
+          for m in ['agentguard', 'agentguard.cloud.service', 'agentguard.cloud.remote_store',
+                    'agentguard.enterprise.sso', 'agentguard.enterprise.rbac',
+                    'agentguard.policy', 'agentguard.approval', 'agentguard.audit_v1',
+                    'agentguard.cli', 'agentguard.adapters.mcp']:
+              importlib.import_module(m)
+          import agentguard, pathlib
+          assert (pathlib.Path(agentguard.__file__).parent / 'py.typed').exists(), 'py.typed missing'
+          print('wheel imports cleanly with zero dependencies')
+          "
+      - run: /tmp/clean/bin/agentguard --help
+
+  chaos:
+    name: chaos against real Postgres and Redis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: agentguard
+          POSTGRES_PASSWORD: agentguard
+          POSTGRES_DB: agentguard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agentguard"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_URL: postgresql://agentguard:agentguard@localhost:5432/agentguard
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,postgres,redis]"
+      - name: Confirm both services answer
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+          import redis
+          with psycopg.connect(os.environ["POSTGRES_URL"]) as conn:
+              assert conn.execute("SELECT 1").fetchone() == (1,)
+          assert redis.Redis.from_url(os.environ["REDIS_URL"]).ping()
+          print("postgres and redis both reachable")
+          PY
+      - run: pytest tests/test_chaos.py -v
+
+  node:
+    name: Node SDK and cross-language key vectors
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/agentguard-js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # --experimental-strip-types, which `npm test` uses, needs >= 22.6.
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+      - name: Cross-language key vectors
+        working-directory: .
+        run: |
+          python -m pip install -e ".[dev]"
+          pytest tests/test_cross_language_keys.py -v

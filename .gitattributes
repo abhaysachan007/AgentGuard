@@ -1,0 +1,8 @@
+# Store everything with LF so Windows and CI agree on the bytes git hashes.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.whl binary
