@@ -40,7 +40,8 @@
 | Audit-export hook | ✅ `JSONLSink` / `MemorySink` | 2026-12-07 |
 | `mark_succeeded` retry/backoff (R004) | ✅ fixed | 2026-12-07 |
 | Postgres connection pooling | ✅ `psycopg_pool` when available | 2026-12-07 |
-| On GitHub | ❌ not pushed yet (your creds) | — |
+| On GitHub | ✅ [abhaysachan007/AgentGuard](https://github.com/abhaysachan007/AgentGuard) — `main`, 4 commits | 2026-12-30 |
+| CI | ✅ all 6 jobs green, incl. chaos vs real Postgres + Redis | 2026-12-30 |
 | On PyPI | ❌ not published yet (your token) | — |
 | README GIF | ❌ not recorded yet (your screen) | — |
 | LangChain PR | ❌ not opened yet | — |
@@ -253,5 +254,35 @@ up without re-deriving context.
   uncommitted working tree), nothing published, and Docker/Kubernetes/Helm,
   a real IdP, a real embedding model and actual users are all still absent.
   The Helm chart and Terraform are written but have never been applied.
+
+### 2026-12-30 · Session 10 · Opus 5 · first push to GitHub, CI green
+
+- Repo renamed `AgentGaurd` → `AgentGuard` (the typo was in the repo name, not
+  the code: 1,130 occurrences of the correct spelling across 260 files). GitHub
+  redirects the old URL.
+- First commits ever in this project — it had been an uncommitted working tree
+  for nine sessions. Four commits: scaffolding, the v1.0.0 engine + tests, docs,
+  CI + deploy. Not split per-feature, because `agentguard/__init__.py` imports
+  all 13 modules, so per-feature commits could never have passed on their own.
+- Added `.gitattributes` forcing LF. Git was about to rewrite ~120 files to
+  CRLF, which would have made Windows checkouts and Linux CI hash different
+  bytes. Also ignored `node_modules/` (26 MB, previously unignored).
+- Kept `benchmarks/results.json` committed deliberately: it is the provenance
+  for the README throughput table.
+- **CI found a bug local runs could not.** `mypy --strict` passed here but
+  failed on CI: `types-PyYAML` was present in the ambient environment and
+  undeclared in the `dev` extra, so a clean install could not resolve stubs for
+  `policy.py`. Same class as the wheel test — green locally, broken on a clean
+  install. Fixed in `fcf83e7`.
+- `fail-fast` was cancelling the 3.10 and 3.12 jobs whenever 3.11 failed, so
+  those versions never reported. Disabled.
+- **The chaos job passed against real Postgres and Redis containers** — the
+  first time those backends have been exercised against real servers rather
+  than SQLite. That closes a gap this machine could not test.
+- Test count unchanged at 378; all 6 CI jobs green on 3.10, 3.11 and 3.12.
+- **Blocked:** PyPI and npm publish, README GIF, launch PRs, a real IdP, a real
+  embedding model, Docker/Kubernetes to render the Helm chart, external security
+  review, actual users. `PUSH.md` is stale — it still describes creating the
+  repo and claims 29 tests.
 
 <!-- Next chat: add your entry below -->
