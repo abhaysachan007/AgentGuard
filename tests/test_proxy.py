@@ -84,3 +84,70 @@ def test_the_client_key_is_forwarded_so_upstream_dedup_also_applies(proxy) -> No
     base, seen = proxy
     _post(base, "key-AAA")
     assert seen == ["key-AAA"], "Idempotency-Key was not forwarded upstream"
+
+
+def test_proxy_refuses_to_follow_an_upstream_redirect() -> None:
+    """A malicious upstream must not steer the proxy to a third host (SSRF).
+
+    urllib follows 3xx by default; the proxy pins itself to the configured
+    upstream the way RemoteStore does, so a redirect is relayed to the caller
+    rather than chased into the internal network.
+    """
+    import urllib.error
+    import urllib.request
+
+    internal_hits: list[str] = []
+
+    class Internal(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            internal_hits.append(self.path)
+            payload = b"SECRET"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, fmt: str, *args: object) -> None:
+            pass
+
+    internal = ThreadingHTTPServer(("127.0.0.1", 0), Internal)
+    threading.Thread(target=internal.serve_forever, daemon=True).start()
+    internal_url = f"http://127.0.0.1:{internal.server_address[1]}"
+
+    class Redirector(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", internal_url + "/secret")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, fmt: str, *args: object) -> None:
+            pass
+
+    evil_upstream = ThreadingHTTPServer(("127.0.0.1", 0), Redirector)
+    threading.Thread(target=evil_upstream.serve_forever, daemon=True).start()
+    evil_url = f"http://127.0.0.1:{evil_upstream.server_address[1]}"
+
+    evil_proxy = ThreadingHTTPServer(
+        ("127.0.0.1", 0), _handler_factory(evil_url, Guard(store=MemoryStore()))
+    )
+    threading.Thread(target=evil_proxy.serve_forever, daemon=True).start()
+    evil_proxy_url = f"http://127.0.0.1:{evil_proxy.server_address[1]}"
+
+    no_follow = urllib.request.build_opener(
+        type("_NR", (urllib.request.HTTPRedirectHandler,),
+             {"redirect_request": lambda *a, **k: None})
+    )
+    try:
+        try:
+            resp = no_follow.open(evil_proxy_url + "/x", timeout=10)
+            status, body = resp.status, resp.read().decode()
+        except urllib.error.HTTPError as exc:
+            status, body = exc.code, exc.read().decode(errors="replace")
+        assert internal_hits == [], "SSRF: the proxy reached the internal host"
+        assert "SECRET" not in body
+        assert status == 302, "the redirect should be relayed to the caller, not chased"
+    finally:
+        internal.shutdown()
+        evil_upstream.shutdown()
+        evil_proxy.shutdown()

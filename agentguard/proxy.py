@@ -11,15 +11,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from agentguard.cloud.remote_store import _NoRedirect
 from agentguard.guard import Guard
 from agentguard.store import SQLiteStore
 
 
 def _handler_factory(target: str, guard: Guard) -> type[BaseHTTPRequestHandler]:
+    # Refusing redirects keeps the proxy pinned to the configured upstream. A
+    # malicious or compromised upstream that answers 3xx could otherwise steer
+    # it to an internal address (cloud metadata, a localhost admin port) and
+    # have the response relayed back to the caller — SSRF. A refused redirect
+    # surfaces to the caller as the 3xx itself, which is transparent and safe.
+    opener = urllib.request.build_opener(_NoRedirect)
+
     class ProxyHandler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:  # quiet
             pass
@@ -46,10 +55,12 @@ def _handler_factory(target: str, guard: Guard) -> type[BaseHTTPRequestHandler]:
                     if h in self.headers:
                         req.add_header(h, self.headers[h])
                 try:
-                    with urllib.request.urlopen(req, timeout=30) as resp:
+                    with opener.open(req, timeout=30) as resp:
                         payload = resp.read()
                         return {"status": resp.status, "body": payload.decode("utf-8", errors="replace")}
                 except urllib.error.HTTPError as e:
+                    # _NoRedirect turns a 3xx into HTTPError, so the caller sees
+                    # the redirect itself instead of the proxy chasing it.
                     return {"status": e.code, "body": e.read().decode("utf-8", errors="replace")}
 
             result = guard.run(
