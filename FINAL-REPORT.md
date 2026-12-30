@@ -304,3 +304,37 @@ up without re-deriving context.
   false_block_rate 0.000. mypy --strict clean. ruff clean.
 - Commits 3ffa1bd, 455a0dc pushed to main.
 - **Blocked:** same as Session 10 (PyPI/npm publish, external review, real users).
+
+### 2026-12-30 · Session 12 · Opus 4.8 · Deep A-to-Z red-team: 8 fixes
+- Full-codebase adversarial audit (all 49 modules, ~5k LOC) via four parallel
+  cluster reviews. Eight issues found and fixed, each pinned with a test:
+  - **aguard.py (HIGH):** AsyncGuard checked get() before try_claim and skipped
+    the confirm hook on an expired-but-unswept record → approval bypass + double
+    charge. Now gates off the winning claim (mirrors the sync Guard fix).
+  - **stores/d1.py (HIGH):** first-writer-wins used a 1s wall-clock heuristic to
+    detect its own INSERT; two retries within 1s both "won" and executed twice.
+    Now uses the INSERT's meta.changes.
+  - **fingerprint.py (MED):** default=str silently coerced non-JSON params —
+    datetime vs its str() collided (false block), two objects got distinct keys
+    (recall break). Now raises CanonicalizerError.
+  - **metrics.py (MED):** Prometheus /metrics label injection via tool-derived
+    action_type. Now escapes backslash/quote/newline.
+  - **stores/redis_store.py (MED):** mark_succeeded dropped the dedup TTL →
+    permanent keys + replay past window. Now keepttl=True.
+  - **approval.py (LOW):** poll URL embedded caller-supplied action_type with no
+    encoding → path/query injection. Now percent-encoded.
+  - **adapters/langchain.py (LOW):** capture/patch attribute mismatch risked
+    run->_run->run recursion. Now patches the captured attribute.
+  - **adapters/mcp.py (LOW):** documented that GuardedMCPClient guards only
+    call_tool; all other entrypoints proxy unguarded.
+- Reverted a proposed payment-amount Decimal change: it broke the Python<->TS
+  cross-language golden vectors (parity is the stronger guarantee).
+- Audited clean: sso (JWT/OIDC — alg=none stripped, RS-only, constant-time,
+  exp/nbf/iss/aud enforced, JWKS https + configured kid, XXE-safe SAML), rbac
+  (deny-by-default), postgres/dynamodb (parameterized + atomic), cloud/service,
+  dashboard, retention, policy. No eval/exec/pickle/unsafe-deserialization
+  anywhere in the repo.
+- Test count: 380 → 387. Harness recall 1.000, false_block_rate 0.000. mypy
+  --strict clean. ruff clean.
+- Commits 83183ba, 809f421, 242c9f1, 2645a96, 7e4499f, c59cc20 pushed to main.
+- **Blocked:** same as prior sessions (PyPI/npm publish, external review, users).
