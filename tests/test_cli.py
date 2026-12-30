@@ -48,3 +48,18 @@ def test_show_filters_by_action_type(tmp_path, capsys):
     main(["show", str(s.path), "--action-type", "send_email"])
     out = capsys.readouterr().out
     assert "send_email" in out and "charge_card" not in out
+
+
+def test_show_strips_terminal_escapes_from_a_hostile_trail(tmp_path, capsys) -> None:
+    """A trail is attacker-influenced; action_type must not drive the terminal."""
+    from agentguard import cli
+    from agentguard.audit_v1 import HashChainSink
+
+    trail = tmp_path / "t.jsonl"
+    sink = HashChainSink(str(trail))
+    sink.append("executed", {"action_type": "\x1b[2J\x1b[31mFAKE\x1b[0m", "key": "k" * 20})
+
+    assert cli.main(["show", str(trail)]) == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out, "raw ANSI escape reached the terminal"
+    assert "\x7f" not in out
