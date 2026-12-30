@@ -286,3 +286,21 @@ up without re-deriving context.
   repo and claims 29 tests.
 
 <!-- Next chat: add your entry below -->
+
+### 2026-12-30 · Session 11 · Opus 4.8 · Self red-team: SSRF + CLI escape
+- Adversarial security review of the whole codebase. Two real vulnerabilities
+  found, both proven empirically before fixing and pinned with regression tests:
+  - **Proxy SSRF (medium):** `agentguard/proxy.py` followed upstream 3xx
+    redirects via `urlopen`, so a hostile upstream could redirect the proxy to
+    internal/metadata hosts and have it relay the body. Fixed by reusing the
+    `_NoRedirect` opener already used by `remote_store.py`.
+  - **CLI terminal escape injection (low):** `agentguard show` printed raw trail
+    fields, letting a hostile trail inject ANSI escapes (clear screen, forge
+    output). Fixed by neutralizing control chars to U+FFFD before printing.
+- Audited and found clean: cloud/service (constant-time auth, capped body drain,
+  charset-constrained tenant ids), remote_store, dashboard (html.escape),
+  retention, audit_v1, policy (yaml.safe_load).
+- Test count: 378 → 380 (two regression tests added). Harness recall 1.000,
+  false_block_rate 0.000. mypy --strict clean. ruff clean.
+- Commits 3ffa1bd, 455a0dc pushed to main.
+- **Blocked:** same as Session 10 (PyPI/npm publish, external review, real users).
