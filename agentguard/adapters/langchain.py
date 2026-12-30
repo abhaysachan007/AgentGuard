@@ -42,9 +42,16 @@ def guarded_tool(
         def my_action(...): ...
     """
     def wrap(tool_obj):
-        original_run = getattr(tool_obj, "_run", None) or getattr(tool_obj, "run", None)
-        if original_run is None:
+        # Capture and patch the SAME attribute. Capturing run but patching _run
+        # (or vice versa) makes BaseTool.run dispatch into the wrapped _run which
+        # calls run which dispatches to _run again — infinite recursion.
+        if callable(getattr(tool_obj, "_run", None)):
+            attr = "_run"
+        elif callable(getattr(tool_obj, "run", None)):
+            attr = "run"
+        else:
             raise TypeError(f"Expected a LangChain tool-like object with _run or run; got {type(tool_obj)}")
+        original_run = getattr(tool_obj, attr)
 
         def _wrapped_run(*args, **kwargs):
             params = extract_params(*args, **kwargs)
@@ -56,10 +63,7 @@ def guarded_tool(
                 fn=lambda: original_run(*args, **kwargs),
             )
 
-        if hasattr(tool_obj, "_run"):
-            tool_obj._run = _wrapped_run
-        else:
-            tool_obj.run = _wrapped_run
+        setattr(tool_obj, attr, _wrapped_run)
         return tool_obj
     return wrap
 

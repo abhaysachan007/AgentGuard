@@ -60,3 +60,25 @@ def test_crewai_adapter_dedups():
     wrapped("acme", 100)
     wrapped("ACME", 100.0)
     assert state["n"] == 1
+
+
+class _RunOnlyTool:
+    def __init__(self, fn):
+        self._impl = fn
+    def run(self, *a, **kw):
+        return self._impl(*a, **kw)
+
+
+def test_langchain_patches_run_when_no_underscore_run():
+    # Capturing one attribute but patching the other caused run->_run->run
+    # recursion; the fallback-to-run path must patch the same attr it captured.
+    state = {"n": 0}
+    tool = _RunOnlyTool(lambda r, a, c: state.__setitem__("n", state["n"] + 1) or {"id": state["n"]})
+    guarded_tool(
+        guard=Guard(store=MemoryStore()),
+        action_type="charge_card", resource="stripe",
+        extract_params=lambda r, a, c: {"recipient": r, "amount": a, "currency": c},
+    )(tool)
+    tool.run("acme", 10.00, "USD")
+    tool.run("ACME", "10.0", "usd")
+    assert state["n"] == 1

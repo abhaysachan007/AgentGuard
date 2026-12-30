@@ -59,7 +59,13 @@ def guard_mcp_server(
 
 
 class GuardedMCPClient:
-    """Wraps an MCP client so side-effecting tool calls dedup across retries."""
+    """Wraps an MCP client so side-effecting tool calls dedup across retries.
+
+    Only `call_tool` is intercepted. Every other attribute (including any
+    `call_tool_async`, batch, or vendor-specific entrypoint) proxies straight
+    to the raw client WITHOUT idempotency — route all side-effecting calls
+    through `call_tool`, or guard those paths separately.
+    """
 
     def __init__(
         self,
