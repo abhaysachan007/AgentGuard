@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "results": [
+    {
+      "backend": "MemoryStore",
+      "n": 1000,
+      "workers": 8,
+      "wall_seconds": 0.1697,
+      "throughput_rps": 5892.5,
+      "p50_us": 146.9,
+      "p99_us": 3514.7,
+      "p999_us": 11898.3
+    },
+    {
+      "backend": "SQLiteStore(:memory:)",
+      "n": 1000,
+      "workers": 8,
+      "wall_seconds": 0.2676,
+      "throughput_rps": 3736.5,
+      "p50_us": 272.4,
+      "p99_us": 14534.6,
+      "p999_us": 20919.2
+    },
+    {
+      "backend": "SQLiteStore(disk)",
+      "n": 1000,
+      "workers": 8,
+      "wall_seconds": 2.7995,
+      "throughput_rps": 357.2,
+      "p50_us": 20944.8,
+      "p99_us": 66724.0,
+      "p999_us": 120135.1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: agentguard
+description: AgentGuard Cloud control plane — the dedup store as a multi-tenant HTTP service.
+type: application
+version: 0.1.0
+# Matches the tag deploy/docker-compose.yml builds. No registry publishes this
+# image; build it from deploy/Dockerfile and push it somewhere you control.
+appVersion: "0.8.0"
+keywords:
+  - idempotency
+  - ai-agents
+  - dedup
+home: https://github.com/abhaysachan007/agentguard
+sources:
+  - https://github.com/abhaysachan007/agentguard
+maintainers:
+  - name: Abhay Sachan

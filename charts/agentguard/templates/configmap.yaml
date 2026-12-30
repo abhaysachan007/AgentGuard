@@ -1,0 +1,18 @@
+{{- /*
+Non-secret server flags only. API keys and DSNs never land here: a ConfigMap is
+readable by anything with get on the namespace and is dumped verbatim by
+`kubectl describe`. Credentials come from the Secret named in
+.Values.tenants.existingSecret.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agentguard.fullname" . }}
+  labels:
+    {{- include "agentguard.labels" . | nindent 4 }}
+data:
+  AGENTGUARD_HOST: {{ .Values.server.host | quote }}
+  AGENTGUARD_PORT: {{ .Values.server.port | quote }}
+  AGENTGUARD_DB: {{ .Values.server.db | quote }}
+  AGENTGUARD_RATE_PER_SECOND: {{ .Values.server.ratePerSecond | quote }}
+  AGENTGUARD_BURST: {{ .Values.server.burst | quote }}

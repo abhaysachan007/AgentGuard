@@ -1,0 +1,107 @@
+# AgentGuard Cloud (agentguard/cloud/service.py, served by deploy/Dockerfile).
+#
+# replicaCount is 1 ON PURPOSE. The control plane's dedup store is a SQLite file
+# under /data and its rate limiter is an in-process token bucket. A second replica
+# gets its own file and its own bucket, so the same intent can be claimed once per
+# pod and the effective rate limit becomes replicas x rate. Raising this without
+# moving the store to a shared backend re-introduces the double execution the
+# whole product exists to prevent.
+replicaCount: 1
+
+image:
+  # REQUIRED. There is no published AgentGuard image: deploy/Dockerfile builds it
+  # and deploy/docker-compose.yml tags it agentguard-cloud:0.8.0 locally. Set this
+  # to a registry you control; the chart refuses to render without it rather than
+  # defaulting to a repository that does not exist.
+  repository: ""
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8900         # must match containerPort; the image EXPOSEs 8900
+
+# --host/--port/--db/--rate-per-second/--burst are the real flags of
+# `python -m agentguard.cloud.service`. Nothing here invents an option.
+server:
+  host: 0.0.0.0
+  port: 8900
+  db: /data/agentguard-cloud.db
+  ratePerSecond: 200
+  burst: 400
+
+# Tenants are TENANT_ID:API_KEY[:admin]. API keys are credentials, so this chart
+# does NOT template them: point existingSecret at a Secret you created out of
+# band holding AGENTGUARD_TENANTS (space-separated specs). Leave it empty and the
+# Deployment has no tenants and the process exits by design — the service refuses
+# to start with an empty registry rather than serving unauthenticated.
+tenants:
+  # REQUIRED. service.py exits when no tenant is registered, so a default install
+  # without this would CrashLoopBackOff. The chart fails the render instead.
+  existingSecret: ""
+  secretKey: AGENTGUARD_TENANTS
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 8Gi
+  mountPath: /data
+
+# /healthz is the only unauthenticated GET route in service.py.
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 30
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readiness:
+    path: /healthz
+    initialDelaySeconds: 2
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+# The image already runs as uid 10001 and writes only to /data.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# service.py speaks plain HTTP and the client sends `Authorization: Bearer <key>`,
+# so terminate TLS in front of this Service. Do not expose it directly.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+extraEnv: []

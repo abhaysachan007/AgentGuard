@@ -1,0 +1,41 @@
+{{- if .Values.ingress.enabled -}}
+{{- /*
+service.py has no TLS: the client sends `Authorization: Bearer <api key>` in
+cleartext, so an Ingress without a tls block hands every tenant's key to anything
+on the path. Fail the render rather than publish that.
+*/ -}}
+{{- if not .Values.ingress.tls }}
+{{- fail "ingress.enabled requires ingress.tls: the control plane serves plain HTTP and API keys travel in the Authorization header." }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "agentguard.fullname" . }}
+  labels:
+    {{- include "agentguard.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  tls:
+    {{- toYaml .Values.ingress.tls | nindent 4 }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            pathType: {{ .pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ include "agentguard.fullname" $ }}
+                port:
+                  number: {{ $.Values.service.port }}
+          {{- end }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,27 @@
+# Local run of the AgentGuard Cloud control plane.
+#
+# deploy.replicas is deliberately 1 and must stay 1 with the SQLite backend:
+# first-writer-wins is enforced by a UNIQUE key inside one database file, so a
+# second replica with its own file would let the same action execute twice.
+# To scale out, swap the backend for Postgres or Redis first.
+services:
+  agentguard-cloud:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: agentguard-cloud:0.8.0
+    deploy:
+      replicas: 1
+    ports:
+      - "8900:8900"
+    environment:
+      AGENTGUARD_DB: /data/agentguard-cloud.db
+      # Replace before any non-local use. Keys are hashed at rest by the
+      # service, but they are plaintext here, so use a secrets manager instead.
+      AGENTGUARD_TENANTS: "${AGENTGUARD_TENANTS:-demo:change-me-demo-key ops:change-me-admin-key:admin}"
+    volumes:
+      - agentguard-data:/data
+    restart: unless-stopped
+
+volumes:
+  agentguard-data:
