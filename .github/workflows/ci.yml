@@ -9,6 +9,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # Without this, one version failing cancels the others and hides whether
+      # the break is version-specific.
+      fail-fast: false
       matrix:
         python: ["3.10", "3.11", "3.12"]
     steps:
