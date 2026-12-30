@@ -17,8 +17,8 @@
 | Field | Value | Updated |
 |---|---|---|
 | Version | `1.0.0` (API frozen, unpublished) | 2026-12-26 |
-| Tests passing | **378 / 378** | 2026-12-26 |
-| Test suite runtime | ~17 s | 2026-12-26 |
+| Tests passing | **387 / 387** | 2026-12-30 |
+| Test suite runtime | ~20 s | 2026-12-30 |
 | Harness recall | 1.000 | 2026-12-26 |
 | Harness false-block rate | 0.000 | 2026-12-26 |
 | Required deps | 0 (stdlib only) | 2026-12-07 |
@@ -40,7 +40,10 @@
 | Audit-export hook | ✅ `JSONLSink` / `MemorySink` | 2026-12-07 |
 | `mark_succeeded` retry/backoff (R004) | ✅ fixed | 2026-12-07 |
 | Postgres connection pooling | ✅ `psycopg_pool` when available | 2026-12-07 |
-| On GitHub | ✅ [abhaysachan007/AgentGuard](https://github.com/abhaysachan007/AgentGuard) — `main`, 4 commits | 2026-12-30 |
+| On GitHub | ✅ [abhaysachan007/AgentGuard](https://github.com/abhaysachan007/AgentGuard) — `main`, clean & pushed | 2026-12-30 |
+| Security audits | 2 self-conducted passes · 10 vulnerabilities fixed · 0 open | 2026-12-30 |
+| A-to-Z reference | ✅ `AGENTGUARD-A-to-Z.md` | 2026-12-30 |
+| Handoff file | ✅ `handoff.md` | 2026-12-30 |
 | CI | ✅ all 6 jobs green, incl. chaos vs real Postgres + Redis | 2026-12-30 |
 | On PyPI | ❌ not published yet (your token) | — |
 | README GIF | ❌ not recorded yet (your screen) | — |
