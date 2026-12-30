@@ -13,6 +13,8 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from agentguard.errors import CanonicalizerError
+
 Canonicalizer = Callable[[Mapping[str, Any]], Mapping[str, Any]]
 
 
@@ -54,10 +56,21 @@ def _normalize_numbers(obj: Any) -> Any:
     return obj
 
 
+def _reject_non_json(obj: Any) -> Any:
+    # default=str would silently coerce: a datetime and its str() collide (false
+    # block), and two object instances stringify to distinct addresses (recall
+    # break, double execution). Fail loud instead of guessing the key.
+    raise CanonicalizerError(
+        f"cannot fingerprint {type(obj).__name__} in business_params; register a "
+        "canonicalizer that returns JSON-native types "
+        "(str, int, float, bool, None, list, dict)"
+    )
+
+
 def _canonical_json(obj: Any) -> str:
     """Sort keys and normalize whitespace so field order can't change the hash."""
     return json.dumps(_normalize_numbers(obj), sort_keys=True,
-                      separators=(",", ":"), default=str)
+                      separators=(",", ":"), default=_reject_non_json)
 
 
 def fingerprint(
@@ -95,6 +108,9 @@ def _payment_canonicalizer(params: Mapping[str, Any]) -> Mapping[str, Any]:
             # are rejected explicitly; the raw value is kept so existing keys for
             # non-numeric amounts do not change.
             try:
+                # round(amount*100), NOT Decimal: must stay byte-identical to the
+                # TypeScript SDK's Math.round for cross-language key parity, or a
+                # Python<->TS handoff double-executes. Golden vectors enforce this.
                 amount = float(params[key])
                 if not math.isfinite(amount):
                     raise ValueError("non-finite amount")

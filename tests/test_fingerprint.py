@@ -97,3 +97,23 @@ def test_the_same_client_idempotency_key_still_dedups():
 def test_http_request_without_a_client_key_dedups_on_method_url_body():
     assert _http_fp() == _http_fp(**{"user-agent": "curl/8.0", "timestamp": "123"})
     assert _http_fp() != _http_fp(url="https://api.stripe.com/v1/refunds")
+
+
+def test_non_json_param_raises_not_silent_collision():
+    # default=str would collide a datetime with its str() (false block) and give
+    # two object instances different keys (recall break). Fail loud instead.
+    import datetime as _dt
+
+    import pytest
+
+    from agentguard.errors import CanonicalizerError
+
+    with pytest.raises(CanonicalizerError):
+        fingerprint(action_type="x", resource="r",
+                    business_params={"when": _dt.datetime(2026, 1, 1)})
+
+    class _Obj:
+        pass
+
+    with pytest.raises(CanonicalizerError):
+        fingerprint(action_type="x", resource="r", business_params={"o": _Obj()})
