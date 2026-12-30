@@ -51,3 +51,16 @@ def test_structured_log_emits_json_line():
     assert row["event"] == "executed"
     assert row["action_type"] == "charge_card"
     assert row["level"] == "info"
+
+
+def test_prometheus_render_escapes_hostile_action_type():
+    # action_type is tool/LLM-derived and /metrics is public; an unescaped
+    # value forges extra series and breaks the scraper's parse.
+    m = Metrics()
+    m.inc_executed('x"} 999\nagentguard_executed_total{action_type="forged')
+    out = m.render()
+    assert "forged" in out
+    lines = [ln for ln in out.splitlines()
+             if ln.startswith("agentguard_executed_total{")]
+    assert len(lines) == 1, f"label injection produced extra series: {lines}"
+    assert "\\n" in lines[0] and '\\"' in lines[0]

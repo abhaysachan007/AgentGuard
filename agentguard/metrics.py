@@ -57,6 +57,12 @@ class Metrics:
     def inc_persist_failed(self, action_type: str) -> None:
         with self._lock: self.persist_failed[action_type] += 1
 
+    @staticmethod
+    def _esc(value: str) -> str:
+        # action_type is tool/LLM-derived and this is served on a public /metrics
+        # endpoint; unescaped it forges arbitrary series and breaks the scraper.
+        return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
     def render(self) -> str:
         """Text/plain Prometheus exposition format."""
         lines: list[str] = []
@@ -64,22 +70,22 @@ class Metrics:
             lines.append("# HELP agentguard_executed_total Actions executed exactly once.")
             lines.append("# TYPE agentguard_executed_total counter")
             for a, n in self.executed.items():
-                lines.append(f'agentguard_executed_total{{action_type="{a}"}} {n}')
+                lines.append(f'agentguard_executed_total{{action_type="{self._esc(a)}"}} {n}')
 
             lines.append("# HELP agentguard_replayed_total Duplicate attempts returned from cache.")
             lines.append("# TYPE agentguard_replayed_total counter")
             for a, n in self.replayed.items():
-                lines.append(f'agentguard_replayed_total{{action_type="{a}"}} {n}')
+                lines.append(f'agentguard_replayed_total{{action_type="{self._esc(a)}"}} {n}')
 
             lines.append("# HELP agentguard_failed_total fn() raised.")
             lines.append("# TYPE agentguard_failed_total counter")
             for a, n in self.failed.items():
-                lines.append(f'agentguard_failed_total{{action_type="{a}"}} {n}')
+                lines.append(f'agentguard_failed_total{{action_type="{self._esc(a)}"}} {n}')
 
             lines.append("# HELP agentguard_persist_failed_total mark_succeeded exhausted retries.")
             lines.append("# TYPE agentguard_persist_failed_total counter")
             for a, n in self.persist_failed.items():
-                lines.append(f'agentguard_persist_failed_total{{action_type="{a}"}} {n}')
+                lines.append(f'agentguard_persist_failed_total{{action_type="{self._esc(a)}"}} {n}')
 
             lines.append("# HELP agentguard_latency_microseconds Guard.run added latency.")
             lines.append("# TYPE agentguard_latency_microseconds histogram")
