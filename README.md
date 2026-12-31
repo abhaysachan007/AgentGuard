@@ -1,21 +1,48 @@
+<div align="center">
+
 # AgentGuard
 
-**Fingerprints intent, not JSON bytes.** One decorator turns 2 charges into 1 charge. Zero required deps.
+### Your agent retried. It should not charge the card twice.
+
+**Idempotency for AI agents — fingerprints _intent_, not JSON bytes.**
+Retries, crashes and agent-to-agent handoffs never execute the same real-world action twice.
+
+[![CI](https://github.com/abhaysachan007/AgentGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/abhaysachan007/AgentGuard/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://github.com/abhaysachan007/AgentGuard)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/required%20deps-0-brightgreen)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/tests-387%20passing-brightgreen)](tests/)
+[![mypy](https://img.shields.io/badge/mypy-strict-blue)](mypy.ini)
+[![Ruff](https://img.shields.io/badge/lint-ruff-261230)](pyproject.toml)
+[![Recall](https://img.shields.io/badge/recall-1.000-brightgreen)](tests/harness.py)
+[![False blocks](https://img.shields.io/badge/false--block%20rate-0.000-brightgreen)](tests/harness.py)
+
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [Adapters](#framework-adapters) · [Stores](#store-backends) · [Policy DSL](#policy-dsl) · [Docs](docs/) · [A-to-Z reference](AGENTGUARD-A-to-Z.md)
+
+</div>
+
+---
 
 ```
-Without AgentGuard: 2 bookings, $1000 charged
-With AgentGuard:    1 booking,  $500 charged
+  Without AgentGuard          With AgentGuard
+  ──────────────────          ───────────────
+  2 bookings                  1 booking
+  $1000 charged               $500 charged
 ```
-
-**Idempotency SDK for AI agents.** Retries, crashes, and agent-to-agent handoffs never execute the same real-world action twice.
 
 ## The problem
 
-AI agents sometimes do the same side-effecting action twice — book a flight, charge a card, send an email — when a request is retried after a dropped ack, a process crashes mid-execution, or one agent hands off to another. Byte-level request hashing fails because the agent regenerates slightly different JSON (reordered fields, reworded text) each time. Identical intent, different hashes.
+An AI agent sometimes performs the same side-effecting action twice — books the flight, charges the card, sends the email. It happens when:
+
+- a request is **retried after a dropped acknowledgement**,
+- a process **crashes mid-execution** and resumes,
+- **agent A hands off to agent B** and both act.
+
+The obvious fix — hash the request, dedup on the hash — fails. An LLM regenerates its tool call slightly differently every time: fields reordered, prose reworded, a fresh `request_id`, a new timestamp. **Identical intent, different bytes, different hash.** The duplicate sails straight through.
 
 ## The fix
 
-Fingerprint by **intent**, not bytes.
+Canonicalize the *business* fields per action type, then hash only those.
 
 ```python
 from agentguard import Guard, SQLiteStore
@@ -26,73 +53,185 @@ result = guard.run(
     action_type="book_flight",
     resource="airline.book",
     business_params={"passenger": "Ada", "from": "LHR", "to": "JFK", "date": "2027-01-15"},
-    fn=lambda: airline.book(...),
+    fn=lambda: airline.book(passenger="Ada", origin="LHR", destination="JFK", date="2027-01-15"),
 )
 ```
 
-A retry — even with reordered JSON, a new request_id, and a reworded wrapper — returns the stored result instead of booking again.
+These two calls produce the **same key** — the second returns the stored result and books nothing:
 
-## Install
+```python
+{"passenger": "Ada", "from": "LHR", "to": "JFK", "date": "2027-01-15", "request_id": "req_a"}
+{"passenger": "ADA", "to": "JFK", "from": "LHR", "date": "2027-01-15", "request_id": "req_b"}
+#            ^^^ case              ^^^ reordered                      ^^^ volatile, stripped
+```
+
+---
+
+## Quickstart
 
 ```bash
+pip install agentguard        # zero required dependencies
+python -m agentguard          # 20-second demo: 2 charges -> 1 charge
+```
+
+<details>
+<summary><b>Not on PyPI yet? Install from source</b></summary>
+
+```bash
+git clone https://github.com/abhaysachan007/AgentGuard.git
+cd AgentGuard
 pip install -e .
-# or: uv add agentguard
+python -m agentguard
 ```
 
-## Run the demo
+</details>
 
-```bash
-python examples/two_agents_one_booking.py
-pytest tests/test_48h_demo.py -v
+Protect an existing function with a decorator — `extract_params` tells it which arguments carry the intent:
+
+```python
+from agentguard import idempotent
+
+@idempotent(
+    action_type="charge_card",
+    resource="stripe.charges.create",
+    extract_params=lambda recipient, amount, currency: {
+        "recipient": recipient, "amount": amount, "currency": currency,
+    },
+)
+def charge(recipient: str, amount: float, currency: str):
+    return stripe.Charge.create(amount=int(amount * 100), currency=currency)
 ```
+
+---
 
 ## How it works
 
-1. **Intent fingerprinter** — per-action-type canonicalizer strips volatile noise (timestamps, request IDs, LLM phrasing); hashes only business fields.
-2. **Dedup store** — SQLite for dev, Postgres/Redis for prod. First-writer-wins via atomic insert. Concurrent duplicates block on the in_flight row and replay.
-3. **Record / replay** — on success, response is stored under the key; later calls return the cached result.
-4. **Confirm-on-destructive hook** — for high-value actions, require an approval callback before first execution.
-5. **Framework adapters** — LangChain, CrewAI, OpenAI tools, LlamaIndex (coming). Proxy mode as fallback.
+```mermaid
+flowchart TD
+    A[Agent calls a tool] --> B[Adapter extracts business params]
+    B --> C[Canonicalizer strips volatile noise]
+    C --> D[SHA-256 fingerprint]
+    D --> E{store.try_claim key}
+    E -->|Won the race| F[Execute fn]
+    F --> G[mark_succeeded + store result]
+    G --> H[Return result]
+    E -->|Lost · SUCCEEDED| I[Return stored result · replay]
+    E -->|Lost · IN_FLIGHT| J[Poll until done or timeout]
+    F -->|fn raised| K[mark_failed · delete record]
+    K --> L[Re-raise · failures are never cached]
+```
 
-## Roadmap
+The retry scenario it exists for:
 
-| Weeks | Deliverable |
-|------|-------------|
-| 1–2 | Engine + SQLite + 48h demo passing (**you are here**) |
-| 3–4 | Record/replay w/ TTL, in_flight concurrency, Postgres backend |
-| 5–6 | LangChain adapter + Python decorator + confirm-hook |
-| 7–8 | Proxy mode (HTTP shim), CrewAI + OpenAI-tools adapters |
-| 9–10 | Fault-injection harness + held-out metrics |
-| 11–12 | Docs, demo recording, OSS launch |
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant G as AgentGuard
+    participant S as Store
+    participant API as Airline API
 
-## The hardest part — be honest
+    A->>G: book_flight(Ada, LHR to JFK)
+    G->>S: try_claim(key) 
+    S-->>G: won
+    G->>API: book()
+    API-->>G: BK-0001 ($500)
+    G->>S: mark_succeeded(BK-0001)
+    G--xA: ack dropped in transit
+    Note over A: no ack — agent retries
+    A->>G: book_flight(ADA, reordered JSON, new request_id)
+    G->>S: try_claim(same key)
+    S-->>G: lost · SUCCEEDED
+    G-->>A: BK-0001 (replay, $0 charged)
+    Note over API: never called a second time
+```
 
-Not the plumbing. The **false-block rate**. The fingerprint must be loose enough to catch a reworded retry yet tight enough to let a genuine repeat purchase through, and that boundary is action-specific. The real product is the per-action-type canonicalization library plus the scope/dedup_window semantics that let users tune it.
+### The idempotency key
+
+```
+key = SHA-256( action_type, resource, canonical(business_params), scope, dedup_window )
+```
+
+| Field | Purpose |
+|---|---|
+| `action_type` | What kind of action — selects the canonicalizer |
+| `resource` | Which endpoint or tool (`stripe.charges.create`) |
+| `business_params` | The real parameters, after volatile noise is stripped |
+| `scope` | Tenant or workflow-run id — isolates **legitimate** repeats across runs |
+| `dedup_window` | Optional coarse bucket (`"2026-12-07"`, `daily`) for time-bounded dedup |
+
+---
+
+## Why this is safe to put in front of money
+
+| Guarantee | How |
+|---|---|
+| **Exactly-once execution** | Atomic first-writer-wins `try_claim` — the claim, not a prior read, is the authority to execute |
+| **Never fails open** | Any store error blocks execution rather than risking a double charge |
+| **Failures are never cached** | `mark_failed` deletes the record, so a genuine retry can run |
+| **No silent widening** | A malformed policy raises at *load* time; dedup windows and scopes never merge silently |
+| **No byte-hash fallback** | If canonicalization cannot produce a key, it raises — it never guesses |
+| **Deterministic keys** | Non-JSON params raise `CanonicalizerError` instead of being coerced into a wrong key |
+| **Tamper-evident audit** | SHA-256 hash chain + sidecar anchor; results digested, never stored |
+| **No LLM in the hot path** | The engine never calls a model. The fingerprint is pure, deterministic and offline |
+
+### The two numbers that matter
+
+| Metric | Meaning | Current |
+|---|---|---|
+| **Recall** | Of true duplicates, how many were caught | **1.000** |
+| **False-block rate** | Of genuinely distinct actions, how many were wrongly blocked | **0.000** |
+
+A false block is the loud failure: it silently drops a real action the user wanted. Both are **enforced CI gates** — a PR that worsens either one fails.
+
+```bash
+python tests/harness.py
+```
+
+---
 
 ## Store backends
 
+Six backends, one `Store` protocol. Each must make `try_claim` atomic.
+
+| Backend | Atomicity | Install | Best for |
+|---|---|---|---|
+| `MemoryStore` | in-process lock | built in | tests, single process |
+| `SQLiteStore` | `INSERT OR IGNORE` | built in | dev, single machine, local disk never flaps |
+| `PostgresStore` | `ON CONFLICT DO NOTHING RETURNING`, pooled | `agentguard[postgres]` | production default |
+| `RedisStore` | `SET NX` | `agentguard[redis]` | hot paths, low latency |
+| `DynamoDBStore` | `attribute_not_exists(pk)` | `agentguard[dynamodb]` | serverless AWS |
+| `D1Store` | `INSERT OR IGNORE` + `meta.changes` | `agentguard[d1]` (stdlib) | Cloudflare Workers |
+
 ```python
-from agentguard.stores import MemoryStore, PostgresStore, RedisStore
+from agentguard.stores import PostgresStore
 guard = Guard(store=PostgresStore("postgresql://localhost/agentguard"))
 ```
 
-## Adapters
+Writing your own takes four methods: `try_claim`, `mark_succeeded`, `mark_failed`, `get`. Every new backend must pass the **full** test suite — see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-```python
-# LangChain
-from agentguard.adapters.langchain import guarded_tool
+---
 
-# OpenAI tool-calling
-from agentguard.adapters.openai_tools import guarded
-```
+## Framework adapters
 
-Also: CrewAI, LlamaIndex, AutoGen, Semantic Kernel, Pydantic AI, Haystack,
-LangGraph (node-level), and MCP. Runnable examples for each are in
-`examples/gallery/`.
+Eleven adapters, all built on a shared generic tool-wrapper. Runnable examples for every one live in [`examples/gallery/`](examples/gallery/).
 
-### MCP
+| Framework | Import |
+|---|---|
+| LangChain | `agentguard.adapters.langchain` |
+| LangGraph (node-level) | `agentguard.adapters.langgraph` |
+| CrewAI | `agentguard.adapters.crewai` |
+| AutoGen | `agentguard.adapters.autogen` |
+| OpenAI tool-calling | `agentguard.adapters.openai_tools` |
+| LlamaIndex | `agentguard.adapters.llama_index` |
+| Haystack | `agentguard.adapters.haystack` |
+| Pydantic AI | `agentguard.adapters.pydantic_ai` |
+| Semantic Kernel | `agentguard.adapters.semantic_kernel` |
+| MCP (server + client) | `agentguard.adapters.mcp` |
+| Anything else | `agentguard.adapters.generic` |
 
-The highest-leverage one — it covers every tool a server exposes:
+### MCP — the highest-leverage one
+
+It covers every side-effecting tool a server exposes, in one call:
 
 ```python
 from agentguard.adapters.mcp import guard_mcp_server
@@ -100,33 +239,23 @@ from agentguard.adapters.mcp import guard_mcp_server
 guard_mcp_server(server, guard=Guard(), side_effecting={"charge_card", "send_email"})
 ```
 
-Only the tools you list are deduped. Read-only tools pass through untouched —
-deduping a second legitimate read would hand back stale data.
+Only the tools you list are deduped. **Read-only tools pass through untouched** — deduping a second legitimate read would hand back stale data.
 
-## TypeScript SDK
+---
 
-`packages/agentguard-js` produces **byte-identical keys** to the Python SDK, so
-a Python→Node handoff of the same intent does not double-execute.
+## The 13 built-in canonicalizers
 
-```ts
-import { Guard, MemoryStore } from "agentguard";
+`book_flight` · `charge_card` · `payment` · `create_order` · `place_order` · `create_subscription` · `subscribe` · `send_email` · `send_slack` · `slack_message` · `send_sms` · `create_calendar_event` · `http_request`
 
-const guard = new Guard({ store: new MemoryStore() });
-await guard.run({
-  actionType: "charge_card", resource: "stripe",
-  businessParams: { recipient: "acme", amount: 10, currency: "USD" },
-  fn: () => chargeCard(...),
-});
-```
+For any unregistered action type, the default canonicalizer strips the usual volatile suspects: `timestamp`, `ts`, `time`, `now`, `request_id`, `req_id`, `trace_id`, `correlation_id`, `idempotency_key`, `nonce`, `uuid`, `attempt`, `retry_count`.
 
-Parity is enforced, not asserted: `scripts/gen_key_vectors.py` is the source of
-truth, and 34 adversarial vectors (non-ASCII, CJK, emoji, half-cent amounts,
-exponent floats, malformed amounts) are checked by both test suites. If either
-canonicalizer drifts, one of them fails.
+Writing your own: [`CANONICALIZER_GUIDE.md`](CANONICALIZER_GUIDE.md). Every new canonicalizer needs **at least two tests** — a same-intent collision and a legit-different divergence.
+
+---
 
 ## Policy DSL
 
-Declare dedup rules per action type instead of writing canonicalizers:
+Declare dedup rules per action type instead of writing code:
 
 ```yaml
 actions:
@@ -146,9 +275,9 @@ actions:
 guard = Guard(policy=load_policy("policy.yaml"))
 ```
 
-A malformed policy raises `PolicyError` at load time, never at run time — a
-typo cannot silently widen a dedup window. YAML needs
-`pip install 'agentguard[policy]'`; JSON policies need nothing.
+A malformed policy raises `PolicyError` **at load time, never at run time** — a typo cannot silently widen a dedup window. YAML needs `pip install 'agentguard[policy]'`; JSON policies need nothing.
+
+---
 
 ## Human approvals
 
@@ -161,9 +290,11 @@ guard = Guard(
 )
 ```
 
-Asked **once**, on first execution. A retry replays the stored result and never
-re-prompts a human. Timeouts and delivery failures fail closed — the action does
-not run.
+Asked **once**, on first execution. A retry replays the stored result and never re-prompts a human. Timeouts and delivery failures **fail closed** — the action does not run. Backends: Webhook, Slack, Email, Callback, AutoApprove.
+
+> The approval gate hangs off *winning the claim*, not off a prior `store.get()`. That ordering is the fix for a real bug: an expired-but-unswept record used to skip the prompt, after which `try_claim` swept it and executed anyway — one approval, two charges. See D024.
+
+---
 
 ## Audit trail
 
@@ -175,44 +306,82 @@ guard = Guard(audit_hook=HashChainSink("trail.jsonl").as_audit_hook())
 
 ```bash
 agentguard verify trail.jsonl   # exit 1 if the chain is broken
+agentguard show   trail.jsonl   # list entries
 ```
 
-Each entry carries the previous entry's hash, so editing, deleting or
-truncating the trail is detectable. Results are stored as a digest, never
-as the payload. This is tamper-**evident**, not tamper-proof: whoever can
-rewrite the trail can recompute the chain. Signing is the v0.9 answer.
+Each entry carries the previous entry's hash, and a sidecar `.anchor` file makes end-of-file truncation detectable. Results are stored as a **digest, never the payload**, so trails cannot leak customer data.
 
-## Shared store over HTTP (provisional)
+This is tamper-**evident**, not tamper-proof: whoever can rewrite the trail can recompute the chain. Signing is not shipped.
 
-When several machines must dedup against one store, run the service and point
-`RemoteStore` at it. Both are stdlib-only — no extra to install.
+---
+
+## Observability
+
+```python
+from agentguard.metrics import Metrics, metrics_audit_hook
+
+m = Metrics()
+guard = Guard(audit_hook=metrics_audit_hook(m))
+print(m.render())   # Prometheus text/plain exposition
+```
+
+Counters for executed / replayed / failed / persist-failed per action type, plus a latency histogram. Structured JSON logs via `structured_log_hook`. Optional OpenTelemetry tracing (`agentguard[otel]`) that no-ops when the package is absent.
+
+---
+
+## Proxy mode — no code changes at all
+
+```bash
+python -m agentguard.proxy --target https://api.stripe.com --port 8787
+```
+
+Point your SDK at `http://127.0.0.1:8787`. Any upstream honoring `Idempotency-Key` is covered without touching your agent. The proxy forwards the header upstream, refuses to follow redirects (no SSRF to internal or metadata hosts), and drains oversized bodies up to 8 MiB so the client gets a real 400 instead of a connection reset.
+
+---
+
+## TypeScript SDK — byte-identical keys
+
+[`packages/agentguard-js`](packages/agentguard-js) produces **byte-identical keys** to the Python SDK, so a Python → Node handoff of the same intent does not double-execute.
+
+```ts
+import { Guard, MemoryStore } from "agentguard";
+
+const guard = new Guard({ store: new MemoryStore() });
+await guard.run({
+  actionType: "charge_card", resource: "stripe",
+  businessParams: { recipient: "acme", amount: 10, currency: "USD" },
+  fn: () => chargeCard(),
+});
+```
+
+Parity is **enforced, not asserted**: `scripts/gen_key_vectors.py` is the source of truth, and 34 adversarial golden vectors (non-ASCII, CJK, emoji, half-cent amounts, exponent floats, malformed amounts, empty params) plus 6 equivalence pairs are checked by *both* test suites. If either canonicalizer drifts, one of them goes red.
+
+> This is also why key construction is deliberately conservative. `amount: 10` and `amount: 10.0` must hash identically, because JavaScript has a single number type — without that, a handoff double-executes (D015).
+
+---
+
+<details>
+<summary><b>Shared store over HTTP (provisional)</b> — click to expand</summary>
+
+When several machines must dedup against one store, run the service and point `RemoteStore` at it. Both are stdlib-only — no extra to install.
 
 ```bash
 python -m agentguard.cloud.service --port 8900 --db agentguard.db --tenant acme:acme-key
 ```
 
 ```python
-from agentguard import Guard
 from agentguard.cloud.remote_store import RemoteStore
-
 guard = Guard(store=RemoteStore(base_url="http://127.0.0.1:8900", api_key="acme-key"))
 ```
 
-Each tenant's records are namespaced by the authenticated tenant, keys are
-stored only as SHA-256 hashes, and a 401 never echoes the presented key.
-`RemoteStore` raises `StoreError` on anything it cannot confirm — an
-unreachable service blocks execution rather than allowing a double charge.
+Each tenant's records are namespaced by the authenticated tenant, API keys are stored only as SHA-256 hashes, a 401 never echoes the presented key, and redirects are refused so the bearer token is not re-sent. `RemoteStore` raises `StoreError` on anything it cannot confirm — an unreachable service blocks execution rather than allowing a double charge.
 
-**Provisional:** the Python API and the HTTP wire format may change in a minor
-release. See D021. It has not been run against Kubernetes or a hosted
-database — the deploy files in `deploy/` and `charts/` are written but
-unverified.
+**Provisional:** outside the v1.0 freeze; the Python API and HTTP wire format may change in a minor release (D021). Never run against Kubernetes or a hosted database.
 
-## SSO, RBAC and retention (provisional)
+</details>
 
-`agentguard.enterprise` carries an OIDC verifier, a role model and a retention
-sweeper. The default signature verifier is stdlib-only; `cryptography` is
-optional behind the `crypto` extra.
+<details>
+<summary><b>SSO, RBAC and retention (provisional)</b> — click to expand</summary>
 
 ```python
 from agentguard.enterprise.sso import OIDCVerifier
@@ -225,48 +394,69 @@ verifier = OIDCVerifier(
 identity = verifier.verify(id_token)  # raises on anything it cannot verify
 ```
 
-It rejects `alg: none` (in any casing, and even if a caller explicitly allows
-it), algorithm confusion, unknown and missing `kid`, wrong issuer or audience,
-expired and not-yet-valid tokens, and short moduli. A failed JWKS fetch is
-never cached and never bypassed.
+Rejects `alg: none` (in any casing, even if a caller explicitly allows it), algorithm confusion, unknown and missing `kid`, wrong issuer or audience, expired and not-yet-valid tokens, and short moduli. The signature is verified *before* any claim is trusted, JWKS is forced to https, and a failed JWKS fetch is never cached and never bypassed. RBAC is deny-by-default.
 
-**Provisional,** and never tested against a real identity provider. The
-signature arithmetic is verified against an independently written signer;
-the end-to-end IdP flow is not.
+The default verifier is stdlib-only and re-encodes the whole PKCS#1 block; `cryptography` is optional behind the `crypto` extra.
 
-## Proxy mode
+**Provisional,** and never tested against a real identity provider. The signature arithmetic is verified against an independently written signer; the end-to-end IdP flow is not.
 
-```bash
-python -m agentguard.proxy --target https://api.stripe.com --port 8787
-```
+</details>
 
-Then point your SDK at `http://127.0.0.1:8787` — any upstream honoring the
-`Idempotency-Key` header is covered without code changes.
+---
 
-## Fault-injection harness
+## Install matrix
 
 ```bash
-python tests/harness.py
+pip install agentguard                    # core — zero dependencies
+pip install 'agentguard[postgres]'        # psycopg + pool
+pip install 'agentguard[redis]'           # redis>=5
+pip install 'agentguard[dynamodb]'        # boto3
+pip install 'agentguard[policy]'          # PyYAML, for YAML policies
+pip install 'agentguard[otel]'            # OpenTelemetry tracing
+pip install 'agentguard[crypto]'          # faster/stricter RSA
+pip install 'agentguard[dev]'             # pytest, ruff, mypy, hypothesis
 ```
 
-Reports `duplicates_prevented`, `false_blocks`, and p50/p99 latency.
-**A PR that worsens the false-block rate fails CI.**
+`agentguard.cloud` deliberately has **no extra** — it is stdlib-only (`http.server`, `urllib`, `sqlite3`).
+
+Console scripts: `agentguard`, `agentguard-proxy`. Python `>=3.10`; CI runs 3.10, 3.11 and 3.12.
+
+---
+
+## Testing
+
+| | |
+|---|---|
+| Tests passing | **387** across 38 files |
+| Type checking | `mypy --strict` clean, 48 source files |
+| Lint | `ruff check .` clean |
+| Harness recall / false-block | **1.000 / 0.000** |
+| Cross-language parity | 34 golden vectors + 6 equivalence pairs, both SDKs |
+| Public API | 34 symbols frozen, snapshot-checked in CI |
+
+Beyond unit tests, the suite includes **Hypothesis property tests** (volatile fields never change the key; field order never changes the key; distinct intents never collide), a **fuzz suite** against `inf`, `nan`, `None`, nested objects and 100k-char strings, and **chaos tests** with 2/8/32 concurrent workers, store outages and skewed clocks. CI runs the chaos job against **real Postgres and Redis containers**.
+
+```bash
+PYTHONPATH=. python -m pytest tests/ -q
+python -m mypy agentguard --strict
+python -m ruff check .
+PYTHONPATH=. python tests/harness.py
+```
+
+---
 
 ## Benchmarks (honest)
 
-Added latency per Guard.run call, n=1000, first-write (no cache hit),
-single-threaded:
+Added latency per `Guard.run`, first-write (no cache hit), single-threaded, n=1000 — **median of three runs on one busy Windows 11 laptop, not a server**:
 
-| Backend | p50 | p99 | p99.9 |
-|---|---|---|---|
-| MemoryStore | 29 μs | 88 μs | 270 μs |
-| SQLiteStore (`:memory:`) | 42 μs | 68 μs | 8.2 ms |
-| SQLiteStore (disk) | 833 μs | 1.8 ms | 4.4 ms |
-| PostgresStore | *measure on your network* | | |
-| RedisStore | *measure on your network* | | |
+| Backend | p50 | p99 |
+|---|---|---|
+| MemoryStore | ~155 μs | 13–20 ms |
+| SQLiteStore (`:memory:`) | ~250 μs | 17–29 ms |
+| SQLiteStore (disk) | ~3.2 ms | 7.6–9.5 ms |
+| PostgresStore / RedisStore | *measure on your network* | |
 
-Under 8 concurrent workers, n=1000 — generated by
-`python benchmarks/bench_throughput.py`, which writes `benchmarks/results.json`:
+Under 8 concurrent workers, n=1000 — generated by `python benchmarks/bench_throughput.py`:
 
 <!-- BENCH:BEGIN -->
 | Backend | throughput | p50 | p99 | p99.9 |
@@ -276,30 +466,66 @@ Under 8 concurrent workers, n=1000 — generated by
 | SQLiteStore(disk) | 357.2 rps | 20944.8 μs | 66724.0 μs | 120135.1 μs |
 <!-- BENCH:END -->
 
-Numbers above are from one Windows 11 laptop, not a server. Contention costs
-far more than the fingerprint does: the hash itself is microseconds, the store
-round-trip is everything. Run both scripts on your own box before planning
-capacity.
+**Read the tails sceptically.** Those p99s are OS scheduling and GC on a loaded laptop, not the library — the SHA-256 itself is microseconds. The store round-trip is everything. Run `benchmarks/bench_latency.py` and `benchmarks/bench_throughput.py` on your own box before planning capacity.
+
+---
+
+## Security
+
+- **No `eval`, `exec`, `pickle`, `os.system`, `subprocess`, `yaml.load` or `marshal`** anywhere in `agentguard/`.
+- All SQL is parameterized; all HTML is escaped; secret comparisons use `hmac.compare_digest`.
+- Two self-conducted red-team passes over the whole codebase: **10 vulnerabilities found and fixed**, each pinned with a regression test. Full table in [`AGENTGUARD-A-to-Z.md`](AGENTGUARD-A-to-Z.md#p-vulnerabilities-found-and-fixed-2026-12-30).
+- Threat model: [`docs/threat-model.md`](docs/threat-model.md). Reporting: [`SECURITY.md`](SECURITY.md).
+
+No **external** security review has been done. Both audits so far were self-conducted.
+
+---
 
 ## Known limitations
 
-v0.1 ships with known gaps. Early adopters should know about them.
+Honest list, kept current:
 
-- **R004 — `mark_succeeded` is not retried on store flap.** If the real action
-  succeeds but the store write to persist the result fails (Postgres
-  restart, Redis blip between the `fn()` return and the `mark_succeeded`
-  call), the next retry re-executes. A retry-with-backoff lands in v0.2.
-  Workaround: use `SQLiteStore` for workloads where that's unacceptable —
-  local disk doesn't flap.
-- **PostgresStore opens a connection per call.** No pooling yet. Fine for
-  moderate QPS; use Redis or Memory for hot paths. Pooling in v0.2.
-- **No async LangChain cookbook yet.** `AsyncGuard` exists; the LangChain
-  async wrapper is sync-only in v0.1.
-- **No TS/Node SDK.** Python only until Node issues show up.
-- **No hosted dedup store.** Self-host SQLite / Postgres / Redis.
+- **`agentguard.cloud` and `agentguard.enterprise` are provisional** — outside the v1.0 API freeze, and neither has run against real infrastructure or a real identity provider (D021).
+- **Deploy artifacts are unverified.** The Dockerfile, Helm chart and Terraform in `deploy/` and `charts/` are written but have **never been applied** — there is no Docker or Kubernetes on the build machine.
+- **Not yet on PyPI or npm.** Install from source until then.
+- **`GuardedMCPClient` guards only `call_tool`.** Every other attribute proxies straight through to the raw client, unguarded. Route side-effecting calls through `call_tool`.
+- **Audit trail is tamper-evident, not tamper-proof.** Signing is not shipped.
+- **Semantic matching ships with a deterministic stand-in embedder.** Its precision/recall scores are *not* a claim about any real model's accuracy, and it can only ever return `review` or `distinct` — it can never block (D016).
+- **Benchmarks come from one laptop.** Treat them as shape, not capacity.
+- **No real users yet.** Nothing here has been load-bearing in production.
 
-Fully tracked in [`BUGS.md`](BUGS.md) and [`ROADMAP.md`](ROADMAP.md).
+Tracked in [`BUGS.md`](BUGS.md) and [`ROADMAP.md`](ROADMAP.md).
+
+---
+
+## The honest hard part
+
+Not the plumbing. The **false-block rate**.
+
+The fingerprint must be loose enough to catch a reworded retry yet tight enough to let a genuine repeat purchase through — and that boundary is action-specific. The real product is the per-action canonicalization library plus the `scope` / `dedup_window` semantics that let you tune it.
+
+---
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [`AGENTGUARD-A-to-Z.md`](AGENTGUARD-A-to-Z.md) | Everything, in one file — start here |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Layer map, components, call flow, backend contract |
+| [`DECISIONS.md`](DECISIONS.md) | Why things are the way they are (D001–D024) |
+| [`CANONICALIZER_GUIDE.md`](CANONICALIZER_GUIDE.md) | How to write a canonicalizer |
+| [`CONSTRAINTS.md`](CONSTRAINTS.md) | The hard nos |
+| [`CHANGELOG.md`](CHANGELOG.md) | Full release history |
+| [`docs/`](docs/) | mkdocs site: api, stores, adapters, policy, approvals, audit, fingerprinting, api-freeze, threat-model |
+
+## What's out of scope
+
+Rate limiting, auth and spend caps (Portkey / LiteLLM own that). Prompt-injection filtering (Lakera / Guardrails own that). AgentGuard does one thing.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Every PR must keep `pytest` and `ruff check` green, and must not worsen harness recall or the false-block rate.
 
 ## License
 
-Apache-2.0
+[Apache-2.0](LICENSE) · © Abhay Sachan
